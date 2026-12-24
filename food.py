@@ -1,15 +1,19 @@
 """Landscape 99014 label for home-made food in the fridge or freezer."""
 
 import io
-import math
 from datetime import date, timedelta
+from pathlib import Path
 
 from reportlab.lib.colors import black, white
 from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
-FONT = "DejaVu"
-BOLD = "DejaVu-Bold"
+FONT = "Plex"
+BOLD = "Plex-SemiBold"
+FONTS = Path(__file__).parent / "static" / "fonts"
+pdfmetrics.registerFont(TTFont(FONT, FONTS / "IBMPlexSans-Regular.ttf"))
+pdfmetrics.registerFont(TTFont(BOLD, FONTS / "IBMPlexSans-SemiBold.ttf"))
 PAGE = (154, 286)  # the roll as CUPS sees it: portrait
 WIDTH, HEIGHT = 286, 154  # the label as you read it: landscape
 
@@ -102,34 +106,12 @@ def _name_lines(name, width, height):
     raise ValueError("De naam past niet op het label. Gebruik een kortere naam.")
 
 
-def _snowflake(pdf, x, y):
-    pdf.setStrokeColor(white)
-    pdf.setLineWidth(1.4)
-    pdf.setLineCap(1)
-    for index in range(6):
-        angle = index * math.pi / 3
-        dx, dy = math.cos(angle), math.sin(angle)
-        pdf.line(x, y, x + 9 * dx, y + 9 * dy)
-        for side in (-1, 1):
-            branch = angle + side * math.pi / 4
-            pdf.line(x + 5 * dx, y + 5 * dy, x + 5 * dx + 3.2 * math.cos(branch), y + 5 * dy + 3.2 * math.sin(branch))
-
-
-def _fridge(pdf, x, y):
-    pdf.setStrokeColor(white)
-    pdf.setLineWidth(1.4)
-    pdf.roundRect(x - 6, y - 9, 12, 18, 2, stroke=1, fill=0)
-    pdf.line(x - 6, y + 2, x + 6, y + 2)
-    pdf.line(x - 3, y + 4, x - 3, y + 6)
-    pdf.line(x - 3, y - 4, x - 3, y)
-
-
 def _day(value):
-    return f"{WEEKDAYS[value.weekday()]} {value.day} {MONTHS[value.month - 1]}"
+    return f"{value.day} {MONTHS[value.month - 1]}"
 
 
 def make_pdf(note):
-    size, lines = _name_lines(note["title"], WIDTH - 24, 50)
+    size, lines = _name_lines(note["title"], WIDTH - 24, 52)
     made, until = date.fromisoformat(note["made"]), date.fromisoformat(note["until"])
     buf = io.BytesIO()
     pdf = canvas.Canvas(buf, pagesize=PAGE, pageCompression=1)
@@ -138,39 +120,38 @@ def make_pdf(note):
     pdf.rotate(90)
 
     pdf.setFillColor(black)
-    pdf.roundRect(10, 118, WIDTH - 20, 28, 5, stroke=0, fill=1)
-    (_snowflake if note["storage"] == "freezer" else _fridge)(pdf, 26, 132)
+    pdf.rect(12, 123, WIDTH - 24, 23, stroke=0, fill=1)
     pdf.setFillColor(white)
-    pdf.setFont(BOLD, 15)
-    pdf.drawString(42, 126.5, STORAGE[note["storage"]])
+    pdf.setFont(BOLD, 12)
+    pdf.drawString(19, 130.3, STORAGE[note["storage"]], charSpace=1.6)
     if note["amount"]:
-        pdf.setFont(BOLD, _fit(note["amount"], 14, 128))
-        pdf.drawRightString(WIDTH - 19, 127, note["amount"])
+        pdf.setFont(BOLD, _fit(note["amount"], 12, 140))
+        pdf.drawRightString(WIDTH - 19, 130.3, note["amount"])
 
     pdf.setFillColor(black)
     pdf.setFont(BOLD, size)
-    middle, leading = 89, size * 1.15
-    baseline = middle + (len(lines) - 1) * leading / 2 - size * 0.34
+    leading = size * 1.15
+    baseline = 90 + (len(lines) - 1) * leading / 2 - size * 0.34
     for line in lines:
-        pdf.drawCentredString(WIDTH / 2, baseline, line)
+        pdf.drawString(12, baseline, line)
         baseline -= leading
 
-    pdf.setFont(BOLD, 8)
-    pdf.drawString(12, 46, "GEMAAKT")
-    pdf.setFont(BOLD, _fit(_day(made), 15, 98))
-    pdf.drawString(12, 27, _day(made))
-    pdf.setFont(FONT, 8)
-    pdf.drawString(12, 13, str(made.year))
-
     pdf.setStrokeColor(black)
-    pdf.setLineWidth(2.5)
-    pdf.roundRect(118, 9, 158, 52, 6, stroke=1, fill=0)
-    pdf.setFont(BOLD, 8)
-    pdf.drawString(126, 48, "OP VÓÓR")
-    pdf.setFont(FONT, 8)
-    pdf.drawRightString(268, 48, str(until.year))
-    pdf.setFont(BOLD, _fit(_day(until), 27, 142))
-    pdf.drawCentredString(197, 18, _day(until))
+    pdf.setLineWidth(1.5)
+    pdf.line(12, 61, WIDTH - 12, 61)
+    pdf.setLineWidth(0.75)
+    pdf.line(104, 8, 104, 61)
+
+    pdf.setFont(BOLD, 7.5)
+    pdf.drawString(12, 49, "GEMAAKT", charSpace=0.8)
+    pdf.drawString(114, 49, "OP VÓÓR", charSpace=0.8)
+    pdf.setFont(FONT, _fit(_day(made), 17, 86))
+    pdf.drawString(12, 27, _day(made))
+    pdf.setFont(FONT, 8.5)
+    pdf.drawString(12, 11, f"{WEEKDAYS[made.weekday()]} · {made.year}")
+    pdf.drawRightString(WIDTH - 12, 49, f"{WEEKDAYS[until.weekday()]} · {until.year}")
+    pdf.setFont(BOLD, _fit(_day(until), 36, WIDTH - 126))
+    pdf.drawString(113, 14, _day(until))
 
     pdf.showPage()
     pdf.save()

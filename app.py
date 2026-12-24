@@ -15,7 +15,6 @@ from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Drawing
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 from PIL import Image, UnidentifiedImageError
@@ -27,8 +26,7 @@ app = Flask(__name__)
 app.json.ensure_ascii = False
 LABEL_WIDTH, LABEL_HEIGHT = 154, 286  # CUPS PPD 99014, points
 PRINTER_NAME = "NotePrinter"
-FONT = "DejaVu"
-BOLD = "DejaVu-Bold"
+FONT, BOLD = food.FONT, food.BOLD
 TEMPLATE_HEADINGS = {
     "shopping": "BOODSCHAPPEN",
     "tasks": "TAKEN",
@@ -57,10 +55,6 @@ TEMPLATE_TITLES = {
 }
 ICONS = ("", "warning", "info", "star", "heart", "home")
 app.config["MAX_CONTENT_LENGTH"] = 1_000_000
-pdfmetrics.registerFont(TTFont(FONT, "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
-pdfmetrics.registerFont(TTFont(BOLD, "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"))
-
-
 def command(args, timeout=12):
     return subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
 
@@ -212,12 +206,12 @@ def plan_labels(note):
     title = note["title"]
     visible_title = "" if title.casefold() == TEMPLATE_TITLES.get(template, "\0").casefold() else title
     title_size = 16 if style == "reminder" else (12 if style else 14)
-    while title_size > 9 and len(wrap_line(visible_title, BOLD, title_size, usable - (8 if style in ("reminder", "message") else 0))) > 3:
+    while title_size > 9 and len(wrap_line(visible_title, BOLD, title_size, usable)) > 3:
         title_size -= 1
-    title_lines = wrap_line(visible_title, BOLD, title_size, usable - (8 if style in ("reminder", "message") else 0)) if visible_title else []
+    title_lines = wrap_line(visible_title, BOLD, title_size, usable) if visible_title else []
     if len(title_lines) > 3:
         raise ValueError("De titel past niet op het label.")
-    banner_height = {"shopping": 31, "tasks": 28, "reminder": 31, "message": 29, "free": 25}.get(style, 0)
+    banner_height = 30 if style else 0
     meta_lines = []
     for label, value in (("AAN", note["recipient"]), ("VAN", note["sender"]), ("WANNEER", note["event_at"])):
         if value:
@@ -229,7 +223,7 @@ def plan_labels(note):
     footer = 22 if note["date"] or note["paginate"] else 11
     qr_height = 93 if note["qr"] else 0
     sizes = ((note["font_size"],) if note["font_size"] else ((10,) if style == "reminder" else (9,)) if note["paginate"] else ((12, 11, 10, 9, 8) if style == "reminder" else (11, 10, 9, 8, 7)))
-    offset = 28 if style == "tasks" else 16 if style == "shopping" else 10 if style in ("reminder", "message") else 14 if note["checklist"] else 0
+    offset = (28 if note["checklist"] else 15) if style == "tasks" else 15 if note["checklist"] else 0
     spacing = 1.6 if style in ("shopping", "tasks") else 1.45 if style in ("reminder", "message") else 1.35
     for size in sizes:
         lines = []
@@ -314,61 +308,41 @@ def make_pdf(note, plan=None):
     count = len(plan["pages"])
     style = plan["style"]
     heading = plan["heading"]
-    heading_size = 10 if style == "shopping" else 11 if style == "tasks" else 8
+    heading_size = 10
     while heading and pdfmetrics.stringWidth(heading, BOLD, heading_size) > usable - 12 and heading_size > 6:
         heading_size -= 1
     for page_number, lines in enumerate(plan["pages"], 1):
         y = LABEL_HEIGHT - 13
-        if style == "shopping":
-            pdf.setFillColor(HexColor("#17202b"))
-            pdf.roundRect(pad, y - 27, usable, 27, 4, stroke=0, fill=1)
+        if heading and note["template"] == "warning":
+            pdf.setFillColor(HexColor("#000000"))
+            pdf.rect(pad, y - 22, usable, 22, stroke=0, fill=1)
             pdf.setFillColor(HexColor("#ffffff"))
             pdf.setFont(BOLD, heading_size)
-            pdf.drawCentredString(LABEL_WIDTH / 2, y - 17, heading)
-        elif style == "tasks":
-            pdf.setFillColor(HexColor("#17202b"))
+            pdf.drawString(pad + 6, y - 14.5, heading)
+        elif heading:
+            pdf.setFillColor(HexColor("#000000"))
+            pdf.setStrokeColor(HexColor("#000000"))
             pdf.setFont(BOLD, heading_size)
-            pdf.drawString(pad, y - 12, heading)
+            pdf.drawString(pad, y - 13, heading)
             pdf.setLineWidth(2)
-            pdf.line(pad, y - 20, LABEL_WIDTH - pad, y - 20)
-        elif style == "reminder":
-            pdf.setFillColor(HexColor("#17202b"))
-            pdf.rect(pad, y - 20, 4, 20, stroke=0, fill=1)
-            pdf.setFont(BOLD, heading_size)
-            pdf.drawString(pad + 11, y - 13, heading)
-            pdf.setLineWidth(0.5)
-            pdf.line(pad + 11, y - 22, LABEL_WIDTH - pad, y - 22)
-        elif style == "message":
-            pdf.setFillColor(HexColor("#17202b"))
-            pdf.setFont(BOLD, heading_size)
-            pdf.drawCentredString(LABEL_WIDTH / 2, y - 12, heading)
-            pdf.setLineWidth(0.5)
-            pdf.line(pad, y - 15, pad + 32, y - 15)
-            pdf.line(LABEL_WIDTH - pad - 32, y - 15, LABEL_WIDTH - pad, y - 15)
-        elif style == "free":
-            pdf.setFillColor(HexColor("#17202b"))
-            pdf.setFont(BOLD, heading_size)
-            pdf.drawString(pad, y - 12, heading)
-            pdf.setLineWidth(0.5)
-            pdf.line(pad, y - 17, LABEL_WIDTH - pad, y - 17)
+            pdf.line(pad, y - 21, LABEL_WIDTH - pad, y - 21)
         y -= plan["banner_height"]
         if plan["visible_title"]:
             pdf.setFont(BOLD, plan["title_size"])
             for line in plan["title_lines"]:
                 y -= plan["title_size"] * 1.28
-                pdf.drawString(pad + (6 if style in ("reminder", "message") else 0), y, line)
+                pdf.drawString(pad, y, line)
             y -= 8
-            if style not in ("reminder", "message"):
-                pdf.setStrokeColor(HexColor("#aaaaaa"))
-                pdf.setLineWidth(0.5)
-                pdf.line(pad, y, LABEL_WIDTH - pad, y)
+            pdf.setStrokeColor(HexColor("#000000"))
+            pdf.setLineWidth(0.5)
+            pdf.line(pad, y, LABEL_WIDTH - pad, y)
             y -= 8
         if plan["meta_lines"]:
             pdf.setFillColor(HexColor("#333333"))
             pdf.setFont(BOLD, 7)
             for meta in plan["meta_lines"]:
                 y -= 10
-                pdf.drawString(pad + 5, y, meta)
+                pdf.drawString(pad, y, meta)
             y -= 6
         if plan["art_height"]:
             if note["photo"]:
@@ -376,7 +350,6 @@ def make_pdf(note, plan=None):
             else:
                 draw_icon(pdf, note["icon"], pad, y - 46)
             y -= plan["art_height"]
-        body_top = y
         pdf.setFillColor(HexColor("#17202b"))
         pdf.setFont(FONT, plan["size"])
         for line, first, item_number, last in lines:
@@ -395,14 +368,6 @@ def make_pdf(note, plan=None):
                 pdf.setStrokeColor(HexColor("#cccccc"))
                 pdf.line(pad, y - 5, LABEL_WIDTH - pad, y - 5)
             pdf.drawString(pad + plan["offset"], y, line)
-        if lines and style == "reminder":
-            pdf.setStrokeColor(HexColor("#222222"))
-            pdf.setLineWidth(2)
-            pdf.line(pad + 2, body_top + 1, pad + 2, y - 4)
-        elif lines and style == "message":
-            pdf.setStrokeColor(HexColor("#999999"))
-            pdf.setLineWidth(0.7)
-            pdf.roundRect(pad, y - 8, usable, body_top - y + 14, 5, stroke=1, fill=0)
         if note["qr"] and page_number == count:
             qr = QrCodeWidget(note["qr"], barLevel="M")
             left, bottom, right, top = qr.getBounds()

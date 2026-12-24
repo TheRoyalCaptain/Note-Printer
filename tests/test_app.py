@@ -158,7 +158,7 @@ class NotePrinterTests(unittest.TestCase):
         page = PdfReader(io.BytesIO(response.data)).pages[0]
         self.assertEqual((float(page.mediabox.width), float(page.mediabox.height)), (154, 286))
         text = page.extract_text()
-        for part in ('VRIEZER', 'Bolognesesaus', '2 porties', 'do 24 dec', 'wo 24 mrt', '2027'):
+        for part in ('VRIEZER', 'Bolognesesaus', '2 porties', '24 dec', '24 mrt', '2027'):
             self.assertIn(part, text)
         with patch.object(note_printer, 'configure_printer'), patch.object(note_printer, 'command') as command:
             command.return_value.returncode = 0

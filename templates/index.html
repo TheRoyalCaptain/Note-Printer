@@ -3,20 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131512" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff">
   <title>Note Printer</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <h1>Note Printer</h1>
+  <header class="sidebar">
+    <div class="brand">Note Printer</div>
     <nav aria-label="Onderdelen">
-      <button type="button" data-view="food" class="active">Eten</button>
+      <button type="button" data-view="food" class="active">Voedsellabel</button>
       <button type="button" data-view="note">Notitie</button>
-      <button type="button" data-view="saved">Bewaard</button>
+      <button type="button" data-view="saved">Archief</button>
       <button type="button" data-view="printer">Printer</button>
     </nav>
     <div id="status" class="status" role="status">Printer controleren…</div>
@@ -24,63 +23,56 @@
 
   <main>
     <section id="food" class="view compose">
-      <form id="food-form" class="card">
-        <div id="recent-block" hidden><span class="label">Eerder gemaakt</span><div id="recent" class="chips"></div></div>
-        <label for="food-name">Wat heb je gemaakt?</label>
-        <input id="food-name" class="big" type="text" maxlength="60" placeholder="Bolognesesaus" autocomplete="off">
-
-        <span class="label">Waar bewaar je het?</span>
-        <div class="segmented">
-          <label><input type="radio" name="storage" value="freezer" checked><span>Vriezer</span></label>
-          <label><input type="radio" name="storage" value="fridge"><span>Koelkast</span></label>
+      <h1>Voedsellabel</h1>
+      <div class="editor">
+      <form id="food-form">
+        <div class="field" id="recent-block" hidden><label for="recent">Eerder gemaakt</label><select id="recent"></select></div>
+        <div class="field"><label for="food-name">Gerecht</label><input id="food-name" type="text" maxlength="60" autocomplete="off"></div>
+        <div class="field"><span class="label">Bewaarplaats</span>
+          <div class="segmented">
+            <label><input type="radio" name="storage" value="freezer" checked><span>Vriezer</span></label>
+            <label><input type="radio" name="storage" value="fridge"><span>Koelkast</span></label>
+          </div>
         </div>
-
-        <span class="label">Soort</span>
-        <div id="categories" class="chips"></div>
-
-        <div class="pair">
-          <div><label for="made">Gemaakt op</label><input id="made" type="date"></div>
-          <div><label for="until">Op vóór</label><input id="until" type="date"></div>
+        <div class="field"><label for="category">Soort</label><select id="category"></select></div>
+        <div class="field"><label for="made">Gemaakt op</label><input id="made" type="date"></div>
+        <div class="field"><label for="until">Op vóór</label>
+          <div><input id="until" type="date">
+          <div class="quick">
+            <button type="button" data-days="">Standaard</button>
+            <button type="button" data-days="2">2 d</button>
+            <button type="button" data-days="7">1 wk</button>
+            <button type="button" data-days="30">1 mnd</button>
+            <button type="button" data-days="90">3 mnd</button>
+            <button type="button" data-days="180">6 mnd</button>
+          </div></div>
         </div>
-        <div class="chips small">
-          <button type="button" data-days="">Standaard</button>
-          <button type="button" data-days="2">2 dagen</button>
-          <button type="button" data-days="7">1 week</button>
-          <button type="button" data-days="30">1 maand</button>
-          <button type="button" data-days="90">3 maanden</button>
-          <button type="button" data-days="180">6 maanden</button>
-        </div>
-        <p class="hint">De standaard termijn is een richtlijn. Ruik en kijk altijd zelf.</p>
-
-        <label for="amount">Porties of gewicht <em>optioneel</em></label>
-        <input id="amount" type="text" maxlength="20" placeholder="2 porties of 450 g">
-        <div class="chips small">
-          <button type="button" data-amount="1 portie">1 portie</button>
-          <button type="button" data-amount="2 porties">2 porties</button>
-          <button type="button" data-amount="4 porties">4 porties</button>
-        </div>
+        <div class="field"><label for="amount">Porties / gewicht</label><input id="amount" type="text" maxlength="20" placeholder="Optioneel"></div>
       </form>
 
       <aside class="side">
-        <div class="preview" id="food-preview"></div>
+        <figure><figcaption><span>Voorbeeld</span><span>101 × 54 mm</span></figcaption><div class="preview" id="food-preview"></div></figure>
         <div class="printbar">
           <div class="stepper"><button type="button" data-step="-1" aria-label="Minder labels">−</button><input id="food-copies" type="number" min="1" max="10" value="1" aria-label="Aantal labels"><button type="button" data-step="1" aria-label="Meer labels">+</button></div>
           <button type="submit" form="food-form" class="primary">Print label</button>
           <p class="feedback" aria-live="polite"></p>
         </div>
       </aside>
+      </div>
     </section>
 
     <section id="note" class="view compose" hidden>
-      <form id="note-form" class="card">
-        <div class="row"><span class="label">Indeling</span><button type="button" id="new-note" class="link">Leeg maken</button></div>
-        <div id="layouts" class="chips scroll"></div>
-        <div id="my-templates-block" hidden><span class="label">Mijn sjablonen</span><div id="my-templates" class="chips"></div></div>
+      <h1>Notitie</h1>
+      <div class="editor">
+      <form id="note-form">
+        <label for="layout">Indeling</label>
+        <div class="inline"><select id="layout"></select><button type="button" id="new-note">Leegmaken</button></div>
+        <div id="my-templates-block" hidden><label for="my-templates">Mijn sjablonen</label><select id="my-templates"></select></div>
 
         <label for="title">Titel <em>optioneel</em></label>
-        <input id="title" class="big" type="text" maxlength="80" placeholder="Niet vergeten">
+        <input id="title" type="text" maxlength="80">
         <label for="body">Notitie</label>
-        <textarea id="body" maxlength="2500" placeholder="Elke regel komt op een eigen regel"></textarea>
+        <textarea id="body" maxlength="2500"></textarea>
         <div class="toggles">
           <label><input id="checklist" type="checkbox">Afvinkvakjes</label>
           <label><input id="paginate" type="checkbox">Meerdere labels</label>
@@ -114,7 +106,7 @@
       </form>
 
       <aside class="side">
-        <div class="preview tall" id="note-preview"></div>
+        <figure><figcaption><span>Voorbeeld</span><span>54 × 101 mm</span></figcaption><div class="preview tall" id="note-preview"></div></figure>
         <div class="printbar">
           <div class="stepper"><button type="button" data-step="-1" aria-label="Minder exemplaren">−</button><input id="copies" type="number" min="1" max="10" value="1" aria-label="Aantal exemplaren"><button type="button" data-step="1" aria-label="Meer exemplaren">+</button></div>
           <button type="submit" form="note-form" class="primary">Print notitie</button>
@@ -122,17 +114,20 @@
         </div>
         <div class="actions"><button type="button" id="save-note">Bewaren</button><button type="button" id="open-pdf">Open PDF</button></div>
       </aside>
+      </div>
     </section>
 
     <section id="saved" class="view" hidden>
+      <h1>Archief</h1>
       <p class="feedback" aria-live="polite"></p>
       <h2>Notities</h2><div id="saved-list" class="list"></div>
       <h2>Afdrukgeschiedenis</h2><div id="history-list" class="list"></div>
     </section>
 
     <section id="printer" class="view" hidden>
+      <h1>Printer</h1>
       <p class="feedback" aria-live="polite"></p>
-      <h2>Printer</h2><p id="printer-details"></p>
+      <h2>Status</h2><p id="printer-details"></p>
       <h2>Wachtrij</h2><div id="job-list" class="list"></div>
       <h2>iPhone-snelkoppeling</h2>
       <p>Laat Siri Opdrachten je tekst met <b>URL encodeer</b> omzetten, zet die achter onderstaande URL en eindig met <b>Open URL's</b>.</p>

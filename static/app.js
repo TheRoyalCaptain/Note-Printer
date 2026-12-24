@@ -34,9 +34,7 @@ function button(label, action, className = '') {
   };
   return element;
 }
-function markActive(container, match) {
-  for (const child of $(container).children) child.classList.toggle('active', match(child));
-}
+const option = (value, label) => new Option(label, value);
 
 /* Preview: the server renders the real PDF, so this is what comes out of the printer. */
 function previewer(target, read, ready, empty) {
@@ -87,23 +85,21 @@ function foodData() {
 const updateFood = previewer('food-preview', foodData, data => data.title.trim() && data.made, 'Vul een naam in om je label te zien.');
 
 function renderCategories() {
-  $('categories').replaceChildren(...categories.map(item => {
-    const chip = button(item.name, () => { category = item.id; defaultUntil(); renderCategories(); updateFood(); });
-    chip.classList.toggle('active', item.id === category);
-    return chip;
-  }));
+  $('category').replaceChildren(...categories.map(item => option(item.id, item.name)));
+  $('category').value = category;
 }
+let recent = [];
 function useDish(dish) {
   $('food-name').value = dish.title;
   $('amount').value = dish.amount;
   document.querySelector(`[name=storage][value=${dish.storage}]`).checked = true;
   category = dish.category;
+  $('category').value = category;
   $('made').value = isoDay(new Date());
   // Keep the shelf life this dish had last time.
   const days = Math.round((new Date(dish.until) - new Date(dish.made)) / 86400000);
   $('until').value = addDays($('made').value, days);
   untilEdited = true;
-  renderCategories();
   updateFood();
 }
 async function loadRecent() {
@@ -113,9 +109,9 @@ async function loadRecent() {
     const key = item.title.toLowerCase();
     if (item.kind === 'food' && !dishes.has(key)) dishes.set(key, item.food);
   }
-  const list = [...dishes.values()].slice(0, 8);
-  $('recent-block').hidden = !list.length;
-  $('recent').replaceChildren(...list.map(dish => button(dish.title, () => useDish(dish))));
+  recent = [...dishes.values()].slice(0, 20);
+  $('recent-block').hidden = !recent.length;
+  $('recent').replaceChildren(option('', 'Kies een gerecht…'), ...recent.map((dish, index) => option(index, dish.title)));
 }
 
 /* Notes */
@@ -135,25 +131,21 @@ function noteData() {
 const updateNote = previewer('note-preview', noteData, data => data.title.trim() || data.body.trim() || data.qr.trim(), 'Typ iets om je label te zien.');
 
 function renderLayouts() {
-  $('layouts').replaceChildren(...LAYOUTS.map(([id, name]) => {
-    const chip = button(name, () => {
-      // Choosing a layout never replaces what you typed.
-      activeTemplate = id;
-      $('checklist').checked = CHECKLISTS.includes(id);
-      if (id === 'warning' && !photo) $('icon').value = 'warning';
-      else if (id !== 'warning' && $('icon').value === 'warning') $('icon').value = '';
-      renderLayouts();
-      updateNote();
-    });
-    chip.classList.toggle('active', id === activeTemplate);
-    return chip;
-  }));
+  $('layout').value = activeTemplate;
+}
+function chooseLayout(id) {
+  // Choosing a layout never replaces what you typed.
+  activeTemplate = id;
+  $('checklist').checked = CHECKLISTS.includes(id);
+  if (id === 'warning' && !photo) $('icon').value = 'warning';
+  else if (id !== 'warning' && $('icon').value === 'warning') $('icon').value = '';
+  updateNote();
 }
 function forgetTemplate() {
   templateId = null;
   $('template-name').value = '';
   $('delete-template').hidden = true;
-  markActive('my-templates', () => false);
+  $('my-templates').value = '';
 }
 function applyNote(note) {
   forgetTemplate();
@@ -172,19 +164,18 @@ function applyNote(note) {
 async function loadTemplates() {
   const {items} = await api('templates');
   $('my-templates-block').hidden = !items.length;
-  $('my-templates').replaceChildren(...items.map(item => {
-    const chip = button(item.name, async () => {
-      const result = await api('templates/' + item.id);
-      applyNote(result.item.payload);
-      noteId = null;
-      templateId = item.id;
-      $('template-name').value = result.item.name;
-      $('delete-template').hidden = false;
-      markActive('my-templates', child => child === chip);
-    });
-    chip.classList.toggle('active', item.id === templateId);
-    return chip;
-  }));
+  $('my-templates').replaceChildren(option('', 'Kies een sjabloon…'), ...items.map(item => option(item.id, item.name)));
+  $('my-templates').value = templateId || '';
+}
+async function openTemplate(id) {
+  if (!id) return forgetTemplate();
+  const {item} = await api('templates/' + id);
+  applyNote(item.payload);
+  noteId = null;
+  templateId = item.id;
+  $('template-name').value = item.name;
+  $('delete-template').hidden = false;
+  $('my-templates').value = item.id;
 }
 async function saveTemplate(asNew) {
   const name = $('template-name').value.trim();
@@ -347,6 +338,7 @@ function importShortcut() {
 async function start() {
   for (const tab of document.querySelectorAll('nav button')) tab.onclick = () => switchView(tab.dataset.view);
 
+  $('layout').replaceChildren(...LAYOUTS.map(([id, name]) => option(id, name)));
   $('made').value = isoDay(new Date());
   $('food-name').oninput = $('amount').oninput = $('food-copies').oninput = updateFood;
   $('made').oninput = () => { if (!untilEdited) defaultUntil(); updateFood(); };
@@ -365,7 +357,11 @@ async function start() {
   };
   $('food-form').onsubmit = event => printLabel(event, foodData(), loadRecent);
 
-  $('note-form').addEventListener('input', event => { if (!['photo', 'template-name'].includes(event.target.id)) updateNote(); });
+  $('note-form').addEventListener('input', event => { if (!['photo', 'template-name', 'layout', 'my-templates'].includes(event.target.id)) updateNote(); });
+  $('layout').onchange = () => chooseLayout($('layout').value);
+  $('my-templates').onchange = () => openTemplate(Number($('my-templates').value)).catch(error => message(error.message, true));
+  $('category').onchange = () => { category = $('category').value; defaultUntil(); updateFood(); };
+  $('recent').onchange = () => { const dish = recent[$('recent').value]; if ($('recent').value !== '' && dish) useDish(dish); };
   $('copies').oninput = updateNote;
   $('note-form').onsubmit = event => printLabel(event, noteData());
   $('photo').onchange = event => compressPhoto(event.target.files[0]);
