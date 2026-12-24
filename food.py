@@ -20,12 +20,12 @@ WIDTH, HEIGHT = 286, 154  # the label as you read it: landscape
 STORAGE = {"freezer": "VRIEZER", "fridge": "KOELKAST"}
 # id: (name, days in the freezer, days in the fridge). Guidance only; the date stays editable.
 CATEGORIES = {
-    "meal": ("Maaltijd / restje", 90, 2),
-    "soup": ("Soep of saus", 90, 2),
-    "meat": ("Vlees of vis", 90, 2),
-    "vegetables": ("Groente", 90, 2),
-    "bakery": ("Brood of gebak", 30, 3),
-    "other": ("Overig", 90, 2),
+    "meal": ("Maaltijd / restje", 90, 7),
+    "soup": ("Soep of saus", 90, 7),
+    "meat": ("Vlees of vis", 90, 7),
+    "vegetables": ("Groente", 90, 7),
+    "bakery": ("Brood of gebak", 30, 7),
+    "other": ("Overig", 90, 7),
 }
 WEEKDAYS = ("ma", "di", "wo", "do", "vr", "za", "zo")
 MONTHS = ("jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec")
