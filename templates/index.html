@@ -2,57 +2,142 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111d2c">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f2ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131512" media="(prefers-color-scheme: dark)">
   <title>Note Printer</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <header class="shell header">
-    <div><div class="eyebrow">Jouw Umbrel · DYMO 400/450</div><h1>Note Printer</h1><p>Een gedachte op papier, zonder gedoe.</p></div>
+  <header class="top">
+    <h1>Note Printer</h1>
+    <nav aria-label="Onderdelen">
+      <button type="button" data-view="food" class="active">Eten</button>
+      <button type="button" data-view="note">Notitie</button>
+      <button type="button" data-view="saved">Bewaard</button>
+      <button type="button" data-view="printer">Printer</button>
+    </nav>
     <div id="status" class="status" role="status">Printer controleren…</div>
   </header>
-  <nav class="shell tabs" aria-label="Onderdelen">
-    <button class="tab active" data-view="compose" type="button">Nieuwe notitie</button>
-    <button class="tab" data-view="saved" type="button">Opgeslagen</button>
-    <button class="tab" data-view="history" type="button">Afdrukken</button>
-    <button class="tab" data-view="printer" type="button">Printer</button>
-  </nav>
-  <main class="shell">
-    <div id="compose" class="view composer">
-      <section class="panel">
-        <div class="panel-head"><h2>Maak je label</h2><button id="new-note" class="text-button" type="button">Leeg maken</button></div>
-        <form id="form">
-          <label for="template">Labelindeling</label>
-          <div class="template-row"><select id="template"><option value="">Vrije notitie</option><option value="shopping">Boodschappen</option><option value="tasks">Taken</option><option value="reminder">Herinnering</option><option value="message">Berichtje</option><option value="appointment">Afspraak</option><option value="parcel">Pakket</option><option value="warning">Waarschuwing</option><option value="instructions">Instructies</option><option value="contact">Contact</option><optgroup id="my-templates" label="Mijn sjablonen"></optgroup></select><button class="secondary" id="apply-template" type="button">Toepassen</button></div>
-          <p class="hint">Een sjabloon past de tekst én de indeling van het geprinte label aan.</p>
-          <label for="title">Titel <span class="optional">(optioneel)</span></label><input id="title" type="text" maxlength="80" placeholder="Bijvoorbeeld: Niet vergeten">
-          <label for="body">Notitie</label><textarea id="body" maxlength="2500" placeholder="Schrijf hier je notitie…"></textarea>
-          <div class="two-fields">
-            <div><label for="recipient">Aan <span class="optional">(optioneel)</span></label><input id="recipient" type="text" maxlength="80" placeholder="Voor wie is dit?"></div>
-            <div><label for="sender">Van <span class="optional">(optioneel)</span></label><input id="sender" type="text" maxlength="80" placeholder="Van wie komt dit?"></div>
+
+  <main>
+    <section id="food" class="view compose">
+      <form id="food-form" class="card">
+        <div id="recent-block" hidden><span class="label">Eerder gemaakt</span><div id="recent" class="chips"></div></div>
+        <label for="food-name">Wat heb je gemaakt?</label>
+        <input id="food-name" class="big" type="text" maxlength="60" placeholder="Bolognesesaus" autocomplete="off">
+
+        <span class="label">Waar bewaar je het?</span>
+        <div class="segmented">
+          <label><input type="radio" name="storage" value="freezer" checked><span>Vriezer</span></label>
+          <label><input type="radio" name="storage" value="fridge"><span>Koelkast</span></label>
+        </div>
+
+        <span class="label">Soort</span>
+        <div id="categories" class="chips"></div>
+
+        <div class="pair">
+          <div><label for="made">Gemaakt op</label><input id="made" type="date"></div>
+          <div><label for="until">Op vóór</label><input id="until" type="date"></div>
+        </div>
+        <div class="chips small">
+          <button type="button" data-days="">Standaard</button>
+          <button type="button" data-days="2">2 dagen</button>
+          <button type="button" data-days="7">1 week</button>
+          <button type="button" data-days="30">1 maand</button>
+          <button type="button" data-days="90">3 maanden</button>
+          <button type="button" data-days="180">6 maanden</button>
+        </div>
+        <p class="hint">De standaard termijn is een richtlijn. Ruik en kijk altijd zelf.</p>
+
+        <label for="amount">Porties of gewicht <em>optioneel</em></label>
+        <input id="amount" type="text" maxlength="20" placeholder="2 porties of 450 g">
+        <div class="chips small">
+          <button type="button" data-amount="1 portie">1 portie</button>
+          <button type="button" data-amount="2 porties">2 porties</button>
+          <button type="button" data-amount="4 porties">4 porties</button>
+        </div>
+      </form>
+
+      <aside class="side">
+        <div class="preview" id="food-preview"></div>
+        <div class="printbar">
+          <div class="stepper"><button type="button" data-step="-1" aria-label="Minder labels">−</button><input id="food-copies" type="number" min="1" max="10" value="1" aria-label="Aantal labels"><button type="button" data-step="1" aria-label="Meer labels">+</button></div>
+          <button type="submit" form="food-form" class="primary">Print label</button>
+          <p class="feedback" aria-live="polite"></p>
+        </div>
+      </aside>
+    </section>
+
+    <section id="note" class="view compose" hidden>
+      <form id="note-form" class="card">
+        <div class="row"><span class="label">Indeling</span><button type="button" id="new-note" class="link">Leeg maken</button></div>
+        <div id="layouts" class="chips scroll"></div>
+        <div id="my-templates-block" hidden><span class="label">Mijn sjablonen</span><div id="my-templates" class="chips"></div></div>
+
+        <label for="title">Titel <em>optioneel</em></label>
+        <input id="title" class="big" type="text" maxlength="80" placeholder="Niet vergeten">
+        <label for="body">Notitie</label>
+        <textarea id="body" maxlength="2500" placeholder="Elke regel komt op een eigen regel"></textarea>
+        <div class="toggles">
+          <label><input id="checklist" type="checkbox">Afvinkvakjes</label>
+          <label><input id="paginate" type="checkbox">Meerdere labels</label>
+          <label><input id="date" type="checkbox">Printdatum</label>
+        </div>
+
+        <details><summary>Aan, van en afspraak</summary>
+          <div class="pair">
+            <div><label for="recipient">Aan</label><input id="recipient" type="text" maxlength="80"></div>
+            <div><label for="sender">Van</label><input id="sender" type="text" maxlength="80"></div>
           </div>
-          <label for="event-at">Datum en tijd van afspraak of herinnering <span class="optional">(optioneel)</span></label><input id="event-at" type="datetime-local">
-          <details id="layout-details" class="details"><summary>Eigen opmaak en sjabloon bewaren</summary>
-            <div class="two-fields"><div><label for="custom-name">Naam van mijn sjabloon</label><input id="custom-name" type="text" maxlength="50" placeholder="Mijn sjabloon"></div><div><label for="custom-layout">Indeling</label><select id="custom-layout"><option value="">Vrije notitie</option><option value="shopping">Boodschappen</option><option value="tasks">Taken</option><option value="reminder">Herinnering</option><option value="message">Berichtje</option><option value="appointment">Afspraak</option><option value="parcel">Pakket</option><option value="warning">Waarschuwing</option><option value="instructions">Instructies</option><option value="contact">Contact</option></select></div></div>
-            <div class="two-fields"><div><label for="heading">Koptekst op het label</label><input id="heading" type="text" maxlength="30" placeholder="Bijvoorbeeld: BELANGRIJK"></div><div><label for="font-size">Tekstgrootte</label><select id="font-size"><option value="0">Automatisch</option><option value="8">Klein</option><option value="10">Normaal</option><option value="12">Groot</option><option value="14">Extra groot</option></select></div></div>
-            <div class="buttons"><button class="secondary" id="save-template" type="button">Sjabloon bewaren</button><button class="secondary" id="save-as-template" type="button">Als nieuw sjabloon</button><button class="danger" id="delete-template" type="button" hidden>Sjabloon verwijderen</button></div>
-          </details>
-          <h3>Afdrukopties</h3>
-          <div class="option-row"><label for="copies">Aantal</label><input class="copies" id="copies" type="number" min="1" max="10" value="1"><label class="check" for="date"><input id="date" type="checkbox">Printdatum</label></div>
-          <div class="option-row"><label class="check" for="checklist"><input id="checklist" type="checkbox">Afvinkvakjes</label><label class="check" for="paginate"><input id="paginate" type="checkbox">Meerdere labels bij lange tekst</label></div>
-          <div class="two-fields"><div><label for="icon">Pictogram</label><select id="icon"><option value="">Geen</option><option value="warning">Waarschuwing</option><option value="info">Informatie</option><option value="star">Ster</option><option value="heart">Hart</option><option value="home">Huis</option></select></div><div><label for="photo">Of een foto</label><input id="photo" type="file" accept="image/*"><button id="clear-photo" class="text-button" type="button" hidden>Foto verwijderen</button></div></div>
-          <label for="qr">QR-code <span class="optional">(optioneel)</span></label><input id="qr" type="text" maxlength="300" placeholder="Link of tekst om te scannen"><p class="hint">De QR-code komt op het laatste label. Foto's worden lokaal naar zwart-wit omgezet.</p>
-          <div class="buttons primary-actions"><button id="print" type="submit">Print notitie</button><button id="preview-pdf" class="secondary" type="button">Exact voorbeeld</button><button id="save-note" class="secondary" type="button">Notitie bewaren</button></div>
-          <p id="message" class="feedback" aria-live="polite"></p>
-        </form>
-      </section>
-      <aside class="panel preview-panel"><h2>Labelvoorbeeld</h2><p id="page-count" class="count" aria-live="polite">Vul een notitie in</p><div class="preview-area"><div class="paper" id="paper"><span class="kicker" id="preview-kicker"></span><strong id="preview-title"></strong><hr id="rule" hidden><div class="meta" id="preview-meta"></div><div id="preview-art" class="art" hidden></div><div class="content" id="preview-body"></div><div class="qr-mark" id="preview-qr" hidden>QR op laatste label</div><small id="preview-date"></small></div></div><p class="hint">De weergave toont het eerste 99014-label. Het exacte PDF-voorbeeld toont alle vervolglabels.</p></aside>
-    </div>
-    <section id="saved" class="panel view" hidden><div class="panel-head"><div><h2>Opgeslagen notities</h2><p>Open, wijzig of print je notities opnieuw.</p></div><button class="secondary refresh" data-refresh="saved" type="button">Vernieuwen</button></div><div id="saved-list" class="list"></div></section>
-    <section id="history" class="panel view" hidden><div class="panel-head"><div><h2>Afdrukgeschiedenis</h2><p>Iedere verzonden of mislukte afdruk verschijnt hier.</p></div><button class="secondary refresh" data-refresh="history" type="button">Vernieuwen</button></div><div id="history-list" class="list"></div></section>
-    <section id="printer" class="panel view" hidden><div class="panel-head"><div><h2>Printer en wachtrij</h2><p>DYMO-aansluiting en lopende afdrukken.</p></div><button class="secondary refresh" data-refresh="printer" type="button">Vernieuwen</button></div><div id="printer-details"></div><h3>Afdrukwachtrij</h3><div id="job-list" class="list"></div><h3>iPhone-snelkoppeling</h3><p>Maak in Siri Opdrachten een opdracht die de tekst ontvangt, met <b>URL encodeer</b> omzet en vervolgens de onderstaande URL met de gecodeerde tekst erachter opent. Note Printer vult de tekst in; jij bekijkt het label en drukt op Print.</p><div class="template-row"><input id="shortcut-url" type="text" readonly aria-label="Start van de snelkoppeling-URL"><button id="copy-shortcut" class="secondary" type="button">Kopieer URL</button></div><p class="hint">Gebruik <b>Open URL's</b> als laatste actie. Je bestaande Umbrel-toegang blijft vereist.</p></section>
+          <label for="event-at">Datum en tijd</label><input id="event-at" type="datetime-local">
+        </details>
+
+        <details><summary>Pictogram, foto en QR-code</summary>
+          <div class="pair">
+            <div><label for="icon">Pictogram</label><select id="icon"><option value="">Geen</option><option value="warning">Waarschuwing</option><option value="info">Informatie</option><option value="star">Ster</option><option value="heart">Hart</option><option value="home">Huis</option></select></div>
+            <div><label for="photo">Of een foto</label><input id="photo" type="file" accept="image/*"><button id="clear-photo" class="link" type="button" hidden>Foto verwijderen</button></div>
+          </div>
+          <label for="qr">QR-code</label><input id="qr" type="text" maxlength="300" placeholder="Link of tekst om te scannen">
+        </details>
+
+        <details id="template-details"><summary>Opmaak en sjabloon</summary>
+          <div class="pair">
+            <div><label for="heading">Koptekst</label><input id="heading" type="text" maxlength="30" placeholder="BELANGRIJK"></div>
+            <div><label for="font-size">Tekstgrootte</label><select id="font-size"><option value="0">Automatisch</option><option value="8">Klein</option><option value="10">Normaal</option><option value="12">Groot</option><option value="14">Extra groot</option></select></div>
+          </div>
+          <label for="template-name">Naam van het sjabloon</label><input id="template-name" type="text" maxlength="50">
+          <div class="actions"><button type="button" id="save-template">Sjabloon bewaren</button><button type="button" id="save-as-template">Als nieuw bewaren</button><button type="button" id="delete-template" class="danger" hidden>Verwijderen</button></div>
+        </details>
+      </form>
+
+      <aside class="side">
+        <div class="preview tall" id="note-preview"></div>
+        <div class="printbar">
+          <div class="stepper"><button type="button" data-step="-1" aria-label="Minder exemplaren">−</button><input id="copies" type="number" min="1" max="10" value="1" aria-label="Aantal exemplaren"><button type="button" data-step="1" aria-label="Meer exemplaren">+</button></div>
+          <button type="submit" form="note-form" class="primary">Print notitie</button>
+          <p class="feedback" aria-live="polite"></p>
+        </div>
+        <div class="actions"><button type="button" id="save-note">Bewaren</button><button type="button" id="open-pdf">Open PDF</button></div>
+      </aside>
+    </section>
+
+    <section id="saved" class="view" hidden>
+      <p class="feedback" aria-live="polite"></p>
+      <h2>Notities</h2><div id="saved-list" class="list"></div>
+      <h2>Afdrukgeschiedenis</h2><div id="history-list" class="list"></div>
+    </section>
+
+    <section id="printer" class="view" hidden>
+      <p class="feedback" aria-live="polite"></p>
+      <h2>Printer</h2><p id="printer-details"></p>
+      <h2>Wachtrij</h2><div id="job-list" class="list"></div>
+      <h2>iPhone-snelkoppeling</h2>
+      <p>Laat Siri Opdrachten je tekst met <b>URL encodeer</b> omzetten, zet die achter onderstaande URL en eindig met <b>Open URL's</b>.</p>
+      <div class="actions"><input id="shortcut-url" type="text" readonly aria-label="Snelkoppeling-URL"><button type="button" id="copy-shortcut">Kopieer</button></div>
+    </section>
   </main>
 </body>
 </html>

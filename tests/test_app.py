@@ -1,6 +1,7 @@
 import io
 import base64
 import os
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -148,6 +149,39 @@ class NotePrinterTests(unittest.TestCase):
         self.assertEqual(layout.json['style'], 'free')
         pdf = self.client.post('/api/preview', json=payload)
         self.assertIn('MIJN LABEL', PdfReader(io.BytesIO(pdf.data)).pages[0].extract_text())
+
+    def test_food_label_is_computed_printed_and_listed(self):
+        payload = {'kind': 'food', 'title': 'Bolognesesaus', 'storage': 'freezer', 'category': 'soup',
+                   'amount': '2 porties', 'made': '2026-12-24', 'copies': 2}
+        response = self.client.post('/api/preview', json=payload)
+        self.assertEqual(response.status_code, 200)
+        page = PdfReader(io.BytesIO(response.data)).pages[0]
+        self.assertEqual((float(page.mediabox.width), float(page.mediabox.height)), (154, 286))
+        text = page.extract_text()
+        for part in ('VRIEZER', 'Bolognesesaus', '2 porties', 'do 24 dec', 'wo 24 mrt', '2027'):
+            self.assertIn(part, text)
+        with patch.object(note_printer, 'configure_printer'), patch.object(note_printer, 'command') as command:
+            command.return_value.returncode = 0
+            command.return_value.stdout = 'request id is NotePrinter-1'
+            self.assertEqual(self.client.post('/api/print', json=payload).status_code, 200)
+        entry = self.client.get('/api/history').json['items'][0]
+        self.assertEqual((entry['kind'], entry['food']['until']), ('food', '2027-03-24'))
+
+    def test_food_label_rejects_bad_input(self):
+        base = {'kind': 'food', 'title': 'Soep', 'made': '2026-12-24'}
+        for change in ({'title': ''}, {'made': ''}, {'until': '2026-12-23'}, {'storage': 'shed'},
+                       {'title': 'W' * 60}, {'copies': 11}):
+            with self.subTest(change=change):
+                self.assertEqual(self.client.post('/api/print', json={**base, **change}).status_code, 400)
+        self.assertEqual(self.client.post('/api/notes', json=base).status_code, 400)
+
+    @unittest.skipUnless(shutil.which('pdftoppm'), 'poppler-utils niet geïnstalleerd')
+    def test_render_returns_landscape_food_preview(self):
+        response = self.client.post('/api/render', json={'kind': 'food', 'title': 'Erwtensoep', 'made': '2026-12-24'})
+        self.assertEqual(response.status_code, 200)
+        data = base64.b64decode(response.json['pages'][0].split(',', 1)[1])
+        width, height = Image.open(io.BytesIO(data)).size
+        self.assertGreater(width, height)
 
     def test_frontend_assets_are_served(self):
         page = self.client.get('/')

@@ -6,6 +6,7 @@ import re
 import subprocess
 import tempfile
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import unquote
 
 from flask import Flask, jsonify, render_template, request, send_file
@@ -19,6 +20,7 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 from PIL import Image, UnidentifiedImageError
 
+import food
 import storage
 
 app = Flask(__name__)
@@ -113,6 +115,8 @@ def decode_photo(value):
 def validate(payload):
     if not isinstance(payload, dict):
         raise ValueError("Ongeldige invoer.")
+    if payload.get("kind") == "food":
+        return food.validate(payload)
     title = str(payload.get("title", "")).strip()
     body = str(payload.get("body", "")).strip().replace("\r\n", "\n").replace("\r", "\n")
     qr = str(payload.get("qr", "")).strip()
@@ -196,6 +200,9 @@ def wrap_line(line, font, size, width):
 
 
 def plan_labels(note):
+    if note.get("kind") == "food":
+        food.make_pdf(note)  # raises when the name does not fit
+        return {"pages": [[]]}
     pad, usable = 11, LABEL_WIDTH - 22
     template = note["template"]
     style = TEMPLATE_STYLES.get(template, "")
@@ -297,6 +304,8 @@ def draw_icon(pdf, kind, x, y):
 
 
 def make_pdf(note, plan=None):
+    if note.get("kind") == "food":
+        return food.make_pdf(note)
     plan = plan or plan_labels(note)
     buf = io.BytesIO()
     pdf = canvas.Canvas(buf, pagesize=(LABEL_WIDTH, LABEL_HEIGHT), pageCompression=1)
@@ -474,6 +483,8 @@ def write_template(item_id=None):
         return jsonify(error="Geef het sjabloon een naam van maximaal 50 tekens."), 400
     try:
         note = validate(data.get("note"))
+        if note.get("kind") == "food":
+            raise ValueError("Voedsellabels kunnen geen sjabloon zijn.")
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     saved_id = storage.save_item("templates", name, note, item_id)
@@ -509,6 +520,8 @@ def note_detail(item_id):
 def write_note(item_id=None):
     try:
         note = validate(request.get_json(silent=True))
+        if note.get("kind") == "food":
+            raise ValueError("Voedsellabels staan in de afdrukgeschiedenis.")
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
     saved_id = storage.save_item("notes", note["title"] or "Notitie", note, item_id)
@@ -532,10 +545,51 @@ def note_delete(item_id):
 
 @app.get("/api/history")
 def history_list():
-    return jsonify(items=[
-        {key: item[key] for key in ("id", "title", "status", "detail", "created_at")}
-        for item in storage.list_items("print_log", 50)
-    ])
+    items = []
+    for item in storage.list_items("print_log", 50):
+        payload = json.loads(item["payload"])
+        entry = {key: item[key] for key in ("id", "title", "status", "detail", "created_at")}
+        entry["kind"] = payload.get("kind", "note")
+        if entry["kind"] == "food":
+            entry["food"] = payload
+        items.append(entry)
+    return jsonify(items=items)
+
+
+@app.get("/api/food/options")
+def food_options():
+    return jsonify(items=food.options())
+
+
+def page_images(note):
+    """Rasterise the real PDF so the screen shows exactly what gets printed."""
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "label.pdf"
+        source.write_bytes(make_pdf(note).getvalue())
+        result = command(["pdftoppm", "-r", "203", "-png", str(source), str(Path(folder) / "page")], timeout=30)
+        if result.returncode:
+            raise RuntimeError("Het voorbeeld kon niet worden gemaakt.")
+        images = []
+        for path in sorted(Path(folder).glob("page-*.png")):
+            with Image.open(path) as image:
+                shown = image.convert("L")
+                if note.get("kind") == "food":
+                    shown = shown.rotate(-90, expand=True)
+                output = io.BytesIO()
+                shown.save(output, format="PNG")
+            images.append("data:image/png;base64," + base64.b64encode(output.getvalue()).decode())
+    return images
+
+
+@app.post("/api/render")
+def render_label():
+    try:
+        note = validate(request.get_json(silent=True))
+        return jsonify(pages=page_images(note))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except (RuntimeError, OSError, subprocess.TimeoutExpired):
+        return jsonify(error="Het voorbeeld kon niet worden gemaakt."), 503
 
 
 @app.get("/api/history/<int:item_id>")
